@@ -18,7 +18,6 @@
 #include "Wifi/wifi.h"
 #include "Display/Display.h"
 #include "Reley/reley.h"
-#include "HC595/HC595.h"
 #include "Status/status_led.h"
 
 // ===== VALIDAÇÃO DE CONFIGURAÇÃO =====
@@ -35,20 +34,8 @@
 #define WS_HELLO_SIMPLE
 #undef WS_HELLO_COMPAT
 
-/**
- * @brief Executa teste inicial do módulo HC595
- */
-void performHC595Test()
-{
-  Serial.println(F("[HC595] Executando teste inicial..."));
-  HC595::runningLight(100);
-  delay(500);
-  HC595::setByte(0b10101010);
-  HC595::update();
-  delay(1000);
-  HC595::allOff();
-  Serial.println(F("[HC595] Teste concluído"));
-}
+// Função de teste do HC595 removida (migrado para LCD)
+// void performHC595Test() {...}
 
 /**
  * @brief Configura IP estático se definido
@@ -93,10 +80,10 @@ void setup()
   StatusLED::begin();
   Relay::begin();
   Disp::begin();
-  HC595::begin();
+  // HC595::begin(); // Removido - migrado para LCD
 
-  // Teste inicial do HC595
-  performHC595Test();
+  // Teste inicial do HC595 removido (migrado para LCD)
+  // performHC595Test();
 
   // Inicializar gerenciadores
   Operation::initialize();

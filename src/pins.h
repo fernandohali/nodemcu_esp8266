@@ -8,21 +8,31 @@
 constexpr uint8_t RELAY_PIN = 15; // D8
 
 // LED indicador WiFi
-constexpr uint8_t WIFI_LED_PIN = 5; // D1 - LED que indica conexão WiFi
+constexpr uint8_t WIFI_LED_PIN = 10; // S3 - LED que indica conexão WiFi
 
-// Módulo Display 74HC595 (4 dígitos 7 segmentos)
-constexpr uint8_t HC595_DATA_PIN = 13;  // D7 - Dados (DIO)
-constexpr uint8_t HC595_LATCH_PIN = 12; // D6 - Latch (RCLK)
-constexpr uint8_t HC595_CLOCK_PIN = 14; // D5 - Clock (SCLK)
+// LCD 16x2 Display
+constexpr uint8_t LCD_RS_PIN = 5;  // D1 - Register Select
+constexpr uint8_t LCD_EN_PIN = 4;  // D2 - Enable
+constexpr uint8_t LCD_D4_PIN = 0;  // D3 - Data 4
+constexpr uint8_t LCD_D5_PIN = 2;  // D4 - Data 5
+constexpr uint8_t LCD_D6_PIN = 13; // D7 - Data 6
+constexpr uint8_t LCD_D7_PIN = 12; // D6 - Data 7
+// LCD R/W pin conectado ao GND (apenas escrita)
 
 #elif defined(ESP32)
 // Relay original
 constexpr uint8_t RELAY_PIN = 2;
 
-// Módulo Display 74HC595 (4 dígitos 7 segmentos)
-constexpr uint8_t HC595_DATA_PIN = 13;  // Dados (DIO)
-constexpr uint8_t HC595_LATCH_PIN = 12; // Latch (RCLK)
-constexpr uint8_t HC595_CLOCK_PIN = 14; // Clock (SCLK)
+// LED indicador WiFi
+constexpr uint8_t WIFI_LED_PIN = 14;
+
+// LCD 16x2 Display
+constexpr uint8_t LCD_RS_PIN = 5;  // Register Select
+constexpr uint8_t LCD_EN_PIN = 4;  // Enable
+constexpr uint8_t LCD_D4_PIN = 0;  // Data 4
+constexpr uint8_t LCD_D5_PIN = 2;  // Data 5
+constexpr uint8_t LCD_D6_PIN = 13; // Data 6
+constexpr uint8_t LCD_D7_PIN = 12; // Data 7
 
 #else
 #error "Plataforma não suportada"
