@@ -2,7 +2,6 @@
 #include "../Wifi/wifi.h"
 #include "../Config/config.h"
 #include "../pins.h"
-#include "../HC595/HC595.h"
 #include <ESP8266WiFi.h>
 
 namespace SystemInfo
@@ -71,20 +70,20 @@ namespace SystemInfo
         Serial.println(F("--- PERIFÉRICOS ---"));
         Serial.print(F("Relay Pin: "));
         Serial.println(RELAY_PIN);
-        Serial.print(F("Display 74HC595 DATA: "));
-        Serial.println(HC595_DATA_PIN);
-        Serial.print(F("Display 74HC595 LATCH: "));
-        Serial.println(HC595_LATCH_PIN);
 
-        Serial.println(F("--- 74HC595 SHIFT REGISTER ---"));
-        Serial.print(F("Data Pin (D2): "));
-        Serial.println(HC595_DATA_PIN);
-        Serial.print(F("Latch Pin (D3): "));
-        Serial.println(HC595_LATCH_PIN);
-        Serial.print(F("Clock Pin (D4): "));
-        Serial.println(HC595_CLOCK_PIN);
-        Serial.print(F("Estado atual: 0b"));
-        Serial.println(HC595::getByte(), BIN);
+        Serial.println(F("--- LCD 16x2 DISPLAY ---"));
+        Serial.print(F("RS Pin (D1): "));
+        Serial.println(LCD_RS_PIN);
+        Serial.print(F("EN Pin (D2): "));
+        Serial.println(LCD_EN_PIN);
+        Serial.print(F("D4 Pin (D3): "));
+        Serial.println(LCD_D4_PIN);
+        Serial.print(F("D5 Pin (D4): "));
+        Serial.println(LCD_D5_PIN);
+        Serial.print(F("D6 Pin (D7): "));
+        Serial.println(LCD_D6_PIN);
+        Serial.print(F("D7 Pin (D6): "));
+        Serial.println(LCD_D7_PIN);
     }
 
     void printMemoryInfo()
