@@ -3,140 +3,30 @@
 
 namespace Disp
 {
-    static constexpr unsigned long STATUS_FLASH_TIME = 2000;
+    static constexpr unsigned long STATUS_FLASH_TIME = 3000;
     static unsigned long statusShownAt = 0;
     static bool showingStatus = false;
-    static String lastStatus = "STOP";
-    static unsigned long lastClockUpdate = 0;
+    static String lastStatus = "STOPPED";
 
-    // CÁTODO COMUM - padrões da biblioteca DIYables
-    static const uint8_t digitSegments[10] = {
-        0b11000000, // 0
-        0b11111001, // 1
-        0b10100100, // 2
-        0b10110000, // 3
-        0b10011001, // 4
-        0b10010010, // 5
-        0b10000010, // 6
-        0b11111000, // 7
-        0b10000000, // 8
-        0b10010000  // 9
-    };
+    // Inicializa o LCD: RS, EN, D4, D5, D6, D7
+    static LiquidCrystal lcd(LCD_RS_PIN, LCD_EN_PIN, LCD_D4_PIN, LCD_D5_PIN, LCD_D6_PIN, LCD_D7_PIN);
 
-    // Valores dos 4 dígitos e pontos decimais (estado atual)
-    static uint8_t _digit_values[4] = {0xFF, 0xFF, 0xFF, 0xFF};
-    static uint8_t _digit_dots = 0x00;
-
-    // Função shift adaptada da biblioteca DIYables
-    void shift(uint8_t value)
+    void clear()
     {
-        for (uint8_t i = 8; i >= 1; i--)
-        {
-            if (value & 0x80)
-                digitalWrite(HC595_DATA_PIN, HIGH);
-            else
-                digitalWrite(HC595_DATA_PIN, LOW);
-
-            value <<= 1;
-            digitalWrite(HC595_CLOCK_PIN, LOW);
-            digitalWrite(HC595_CLOCK_PIN, HIGH);
-        }
+        lcd.clear();
     }
 
-    // Loop de multiplexação - DEVE SER CHAMADO CONTINUAMENTE!
-    void multiplex()
+    void centerText(const String &text, int row)
     {
-        for (int i = 0; i < 4; i++)
-        {
-            // Seletor de dígito: 0x08, 0x04, 0x02, 0x01
-            int digit_selector = 0x08 >> i;
-            uint8_t value = _digit_values[i];
+        lcd.setCursor(0, row);
+        lcd.print("                "); // Limpa a linha
 
-            // Adiciona ponto decimal se necessário
-            if (_digit_dots & (1 << i))
-                value &= 0x7F; // Liga o bit 7 (ponto decimal)
+        int spaces = (16 - text.length()) / 2;
+        if (spaces < 0)
+            spaces = 0;
 
-            shift(value);           // Primeiro: padrão dos segmentos
-            shift(digit_selector);  // Segundo: qual dígito acender
-
-            // Faz o latch
-            digitalWrite(HC595_LATCH_PIN, LOW);
-            digitalWrite(HC595_LATCH_PIN, HIGH);
-        }
-    }
-
-    void setDigit(int pos, uint8_t pattern)
-    {
-        if (pos >= 0 && pos < 4)
-            _digit_values[pos] = pattern;
-    }
-
-    void setDot(int pos, bool on)
-    {
-        if (pos >= 0 && pos < 4)
-        {
-            if (on)
-                _digit_dots |= (1 << pos);
-            else
-                _digit_dots &= ~(1 << pos);
-        }
-    }
-
-    void clearDisplay()
-    {
-        for (int i = 0; i < 4; i++)
-            _digit_values[i] = 0xFF;
-        _digit_dots = 0x00;
-    }
-
-    uint8_t getCharSegment(char c)
-    {
-        c = toupper(c);
-        if (c >= '0' && c <= '9')
-            return digitSegments[c - '0'];
-        
-        // Caracteres especiais
-        if (c == '-')
-            return 0b10111111; // traço
-        if (c == ' ')
-            return 0xFF; // apagado
-        
-        return 0xFF;
-    }
-
-    void showText4(const String &txt)
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            if (i < txt.length())
-                setDigit(i, getCharSegment(txt[i]));
-            else
-                setDigit(i, 0xFF);
-        }
-        setDot(0, false);
-        setDot(1, false);
-        setDot(2, false);
-        setDot(3, false);
-    }
-
-    void showTime(const String &timeStr)
-    {
-        // Para formato "MM:SS" - mostra os 4 dígitos com dois pontos
-        if (timeStr.length() == 5 && timeStr[2] == ':')
-        {
-            setDigit(0, digitSegments[timeStr[0] - '0']);
-            setDigit(1, digitSegments[timeStr[1] - '0']);
-            setDigit(2, digitSegments[timeStr[3] - '0']);
-            setDigit(3, digitSegments[timeStr[4] - '0']);
-            
-            // Dois pontos usando pontos decimais
-            setDot(1, true);  // Ponto superior
-            setDot(2, true);  // Ponto inferior
-            return;
-        }
-
-        // Fallback para texto normal
-        showText4(timeStr);
+        lcd.setCursor(spaces, row);
+        lcd.print(text.substring(0, 16)); // Limita a 16 caracteres
     }
 
     void showClock()
@@ -144,7 +34,7 @@ namespace Disp
         time_t now = time(nullptr);
         if (now < 1000)
         {
-            showText4("----");
+            centerText("--:--", 0);
             return;
         }
 
@@ -152,65 +42,84 @@ namespace Disp
         localtime_r(&now, &info);
         int hh = info.tm_hour;
         int mm = info.tm_min;
+        int ss = info.tm_sec;
 
-        char timeStr[6];
-        snprintf(timeStr, sizeof(timeStr), "%02d:%02d", hh, mm);
-        showTime(timeStr);
+        char timeStr[9];
+        snprintf(timeStr, sizeof(timeStr), "%02d:%02d:%02d", hh, mm, ss);
+
+        lcd.setCursor(0, 0);
+        lcd.print("    ");
+        lcd.print(timeStr);
+        lcd.print("    ");
     }
 
     void begin()
     {
-        Serial.println(F("[DISPLAY] Inicializando 74HC595 MULTIPLEXADO"));
-        Serial.printf("DATA:%d LATCH:%d CLOCK:%d\n", HC595_DATA_PIN, HC595_LATCH_PIN, HC595_CLOCK_PIN);
+        Serial.println(F("[DISPLAY] Inicializando LCD 16x2"));
+        Serial.printf("RS:%d EN:%d D4:%d D5:%d D6:%d D7:%d\n",
+                      LCD_RS_PIN, LCD_EN_PIN, LCD_D4_PIN, LCD_D5_PIN, LCD_D6_PIN, LCD_D7_PIN);
 
-        pinMode(HC595_DATA_PIN, OUTPUT);
-        pinMode(HC595_LATCH_PIN, OUTPUT);
-        pinMode(HC595_CLOCK_PIN, OUTPUT);
+        delay(100); // Aguarda estabilização
+        lcd.begin(16, 2);
+        delay(50);
 
-        clearDisplay();
+        // Liga o backlight (se conectado)
+        lcd.clear();
+        delay(50);
 
-        // Teste "8888"
-        Serial.println(F("[DISPLAY] Teste: 8888"));
-        for (int i = 0; i < 4; i++)
-            setDigit(i, digitSegments[8]);
-        
-        for (int t = 0; t < 2000; t++)
+        // Teste 1: Preenche toda a tela
+        Serial.println(F("[DISPLAY] Teste 1: Preenchendo tela"));
+        lcd.setCursor(0, 0);
+        lcd.print("################");
+        lcd.setCursor(0, 1);
+        lcd.print("################");
+        delay(1000);
+
+        // Teste 2: Texto simples
+        Serial.println(F("[DISPLAY] Teste 2: Texto simples"));
+        lcd.clear();
+        lcd.setCursor(0, 0);
+        lcd.print("LCD 16x2 TEST");
+        lcd.setCursor(0, 1);
+        lcd.print("NodeMCU ESP8266");
+        delay(2000);
+
+        // Teste 3: Contagem
+        Serial.println(F("[DISPLAY] Teste 3: Contagem"));
+        for (int i = 0; i < 10; i++)
         {
-            multiplex();
-            delay(1);
+            lcd.clear();
+            lcd.setCursor(0, 0);
+            lcd.print("Contagem: ");
+            lcd.print(i);
+            delay(300);
         }
 
-        // Teste "1234"
-        Serial.println(F("[DISPLAY] Teste: 1234"));
-        setDigit(0, digitSegments[1]);
-        setDigit(1, digitSegments[2]);
-        setDigit(2, digitSegments[3]);
-        setDigit(3, digitSegments[4]);
-        setDot(1, true);
-        setDot(2, true);
-        
-        for (int t = 0; t < 2000; t++)
-        {
-            multiplex();
-            delay(1);
-        }
+        // Mensagem final
+        lcd.clear();
+        centerText("NodeMCU ESP8266", 0);
+        centerText("LCD 16x2 Ready!", 1);
+        delay(2000);
 
-        clearDisplay();
+        lcd.clear();
         Serial.println(F("[DISPLAY] Inicializado com sucesso!"));
     }
 
     void showStatus(const char *status)
     {
         if (strcmp(status, "RUNNING") == 0)
-            lastStatus = "RUN";
+            lastStatus = "RUNNING";
         else if (strcmp(status, "STOPPED") == 0)
-            lastStatus = "STOP";
+            lastStatus = "STOPPED";
         else if (strcmp(status, "MAINTENANCE") == 0)
-            lastStatus = "MAIN";
+            lastStatus = "MAINTENANCE";
         else
-            lastStatus = "----";
+            lastStatus = status;
 
-        showText4(lastStatus);
+        lcd.clear();
+        centerText("Status:", 0);
+        centerText(lastStatus, 1);
+
         showingStatus = true;
         statusShownAt = millis();
     }
@@ -219,33 +128,75 @@ namespace Disp
     {
         String str = String(text);
 
-        if (str.length() == 5 && str[2] == ':')
-            showTime(str);
-        else
-            showText4(str);
+        lcd.clear();
 
+        // Se for formato de tempo (MM:SS ou HH:MM:SS), mostra na primeira linha
+        if (str.length() == 5 && str[2] == ':')
+        {
+            centerText(str, 0);
+        }
+        else if (str.length() == 8 && str[2] == ':' && str[5] == ':')
+        {
+            centerText(str, 0);
+        }
+        else
+        {
+            // Texto geral - centraliza
+            if (str.length() <= 16)
+            {
+                centerText(str, 0);
+            }
+            else
+            {
+                // Divide em duas linhas se for maior que 16 caracteres
+                centerText(str.substring(0, 16), 0);
+                centerText(str.substring(16, 32), 1);
+            }
+        }
+
+        showingStatus = false;
+    }
+
+    void showTime(const String &timeStr)
+    {
+        lcd.clear();
+        centerText(timeStr, 0);
         showingStatus = false;
     }
 
     void loop()
     {
-        // MULTIPLEXAÇÃO - atualiza o display continuamente
-        multiplex();
-
         // Atualiza o relógio a cada 1 segundo
         static unsigned long lastUpdate = 0;
+        static bool displayInitialized = false;
+
         if (millis() - lastUpdate >= 1000)
         {
             lastUpdate = millis();
-            
+
             if (!showingStatus)
+            {
                 showClock();
+                displayInitialized = true;
+            }
         }
 
-        // Remove status após tempo definido
+        // Mostra algo na primeira vez (caso o relógio não esteja configurado)
+        if (!displayInitialized && millis() > 5000 && !showingStatus)
+        {
+            lcd.clear();
+            lcd.setCursor(0, 0);
+            lcd.print("  NodeMCU Ready ");
+            lcd.setCursor(0, 1);
+            lcd.print(" Waiting sync...");
+            displayInitialized = true;
+        }
+
+        // Remove status após tempo definido e volta ao relógio
         if (showingStatus && millis() - statusShownAt >= STATUS_FLASH_TIME)
         {
             showingStatus = false;
+            lcd.clear();
             showClock();
         }
     }
