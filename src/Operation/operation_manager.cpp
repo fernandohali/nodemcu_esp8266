@@ -1,7 +1,6 @@
 ﻿#include "operation_manager.h"
 #include "../Display/Display.h"
 #include "../Reley/reley.h"
-#include "../HC595/HC595.h"
 #include "../Config/config.h"
 
 // Estado global da operação
@@ -363,7 +362,7 @@ namespace Operation
         {
             stop();
         }
-        // Comandos HC595
+        /* Comandos HC595 removidos (migrado para LCD)
         else if (action.startsWith("hc595_pin_"))
         {
             int pinIndex = action.substring(10, 11).toInt();
@@ -401,6 +400,7 @@ namespace Operation
             Serial.print(F("[HC595] Byte definido: 0b"));
             Serial.println(value, BIN);
         }
+        */
     }
 
     void handleOperationMessage(const String &message)
