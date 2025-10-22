@@ -38,7 +38,7 @@
 
 // ===== CONFIGURAÇÕES DE TIMING =====
 #ifndef LOOP_DELAY_MS
-#define LOOP_DELAY_MS 50
+#define LOOP_DELAY_MS 10
 #endif
 
 #ifndef HEARTBEAT_MS
