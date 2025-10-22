@@ -45,7 +45,9 @@ namespace HttpApi
                 return lastCode;
 
             // Permite que o display e outras tarefas cooperativas rodem entre tentativas
+            // Atualiza display e estado da operação enquanto aguardamos a resposta
             Disp::loop();
+            Operation::update();
             // yield para permitir background do SDK e reduzir latência
             yield();
         }
