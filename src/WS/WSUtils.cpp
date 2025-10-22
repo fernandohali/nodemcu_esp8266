@@ -1,8 +1,12 @@
 #include "WSUtils.h"
-#include "../Wifi/wifi.h" // para Net::ip()
+#include "../Wifi/wifi.h"     // para Net::ip()
+#include "../Config/config.h" // para USE_TLS, WS_PORT
 #include <ESP8266HTTPClient.h>
 #include <WiFiClient.h>
 #include <ESP8266WiFi.h>
+#if USE_TLS
+#include <WiFiClientSecureBearSSL.h>
+#endif
 
 namespace WSUtils
 {
@@ -58,9 +62,19 @@ namespace WSUtils
             return false;
         }
 
-        WiFiClient client;
         HTTPClient http;
-        String url = String("http://") + host + ":" + port + "/api/ws/health";
+#if USE_TLS
+        String url = String("https://") + host + ":" + port + String(WS_URL_PREFIX) + "/ws/health";
+#else
+        String url = String("http://") + host + ":" + port + String(WS_URL_PREFIX) + "/ws/health";
+#endif
+
+#if USE_TLS
+        BearSSL::WiFiClientSecure client;
+        client.setInsecure();
+#else
+        WiFiClient client;
+#endif
 
         Serial.print(F("[WSUtils] Testando health endpoint: "));
         Serial.print(url);
@@ -127,7 +141,7 @@ namespace WSUtils
             Serial.println(h);
 
             // Teste rápido de conectividade TCP
-            if (isHostReachable(h, 8081, 2000))
+            if (isHostReachable(h, WS_PORT, 2000))
             {
                 currentIndex = testIndex;
                 foundReachable = true;
