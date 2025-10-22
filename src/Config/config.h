@@ -5,7 +5,7 @@
 
 // ===== CONFIGURAÇÕES DE REDE =====
 #ifndef WS_HOST_STR
-#define WS_HOST_STR ""
+#define WS_HOST_STR "halicart.up.railway.app"
 #endif
 
 #ifndef CAR_ID_STR
@@ -14,14 +14,27 @@
 
 // Credenciais WiFi - use as suas próprias credenciais
 #ifndef WIFI_SSID
-#define WIFI_SSID "WiFi C1N24A"
+#define WIFI_SSID "fernandohali"
 #endif
 
 #ifndef WIFI_PASSWORD
 #define WIFI_PASSWORD "35250509"
 #endif
 
-static const uint16_t WS_PORT = 8081;
+// Porta padrão para WebSocket/HTTP. Para HTTPS/WSS usar 443.
+#ifndef WS_PORT
+#define WS_PORT 443
+#endif
+
+// Ativar TLS para HTTP(s) e WS(s)
+#ifndef USE_TLS
+#define USE_TLS 1
+#endif
+
+// Prefixo de API/WS no servidor (ex.: "/api"), manter string literal C
+#ifndef WS_URL_PREFIX
+#define WS_URL_PREFIX "/api"
+#endif
 
 // ===== CONFIGURAÇÕES DE TIMING =====
 #ifndef LOOP_DELAY_MS
@@ -29,7 +42,7 @@ static const uint16_t WS_PORT = 8081;
 #endif
 
 #ifndef HEARTBEAT_MS
-#define HEARTBEAT_MS 5000 // 5 segundos - mantém servidor sempre informado do status
+#define HEARTBEAT_MS 7000 // 7 segundos - mantém servidor sempre informado do status
 #endif
 
 #ifndef WS_BASE_RETRY_MS
@@ -46,6 +59,21 @@ static const uint16_t WS_PORT = 8081;
 
 #ifndef WS_HELLO_DELAY_MS
 #define WS_HELLO_DELAY_MS 5000
+#endif
+
+// Heartbeat HTTP opcional de presença (0 = desativado)
+#ifndef DEVICE_HEARTBEAT_MS
+#define DEVICE_HEARTBEAT_MS 8000
+#endif
+
+// Intervalo do polling de comandos (modelo pull)
+#ifndef PULL_POLL_INTERVAL_MS
+#define PULL_POLL_INTERVAL_MS 1000
+#endif
+
+// Re-sincronização periódica da sessão via HTTP (0 = desativado)
+#ifndef SESSION_RESYNC_MS
+#define SESSION_RESYNC_MS 2000
 #endif
 
 // ===== CONFIGURAÇÕES DE LOG =====
