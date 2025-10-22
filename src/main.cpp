@@ -14,6 +14,7 @@
 #include "System/system_info.h"
 #include "Operation/operation_manager.h"
 #include "WebSocket/websocket_manager.h"
+#include "HTTP/http_api.h"
 #include "Commands/serial_commands.h"
 #include "Wifi/wifi.h"
 #include "Display/Display.h"
@@ -105,15 +106,11 @@ void setup()
 
   Net::setupTime();
 
-  // ===== CONFIGURAÇÃO DO WEBSOCKET =====
-  if (strlen(WS_HOST_STR) == 0)
-  {
-    Serial.println(F("[WS][ERRO] WS_HOST_STR não definido. Ajuste build_flags em platformio.ini"));
-  }
-  else
-  {
-    WebSocketManager::startConnection();
-  }
+  // ===== VERIFICAR SAÚDE E SINALIZAR ONLINE POR HTTP =====
+  // GET de health para verificar API
+  HttpApi::getHealth();
+  // POST único informando que o dispositivo está online
+  HttpApi::postOnline();
 
   // Status inicial
   Disp::showStatus("STOPPED");
@@ -147,9 +144,41 @@ void loop()
   // ===== ATUALIZAÇÃO DOS MÓDULOS =====
   Net::loop();
   StatusLED::update(); // Atualiza LED WiFi baseado no status da conexão
-  WebSocketManager::update();
+  // WebSocket desativado por requisito atual
   Operation::update();
   Disp::loop();
+
+  // ===== POLLING HTTP DE COMANDOS (modelo pull) =====
+  static unsigned long lastPoll = 0;
+  if (millis() - lastPoll >= (unsigned long)PULL_POLL_INTERVAL_MS)
+  {
+    lastPoll = millis();
+    // Se não há WS ativo, buscamos comandos pendentes via HTTP
+    if (!WebSocketManager::isConnected())
+    {
+      HttpApi::pollPendingCommands(true);
+    }
+  }
+
+  // ===== RE-SYNC PERIÓDICO DA SESSÃO =====
+#if SESSION_RESYNC_MS > 0
+  static unsigned long lastSessionSync = 0;
+  if (WiFi.isConnected() && millis() - lastSessionSync >= (unsigned long)SESSION_RESYNC_MS)
+  {
+    lastSessionSync = millis();
+    HttpApi::fetchSessionAndApply();
+  }
+#endif
+
+  // ===== HEARTBEAT HTTP OPCIONAL =====
+#if DEVICE_HEARTBEAT_MS > 0
+  static unsigned long lastHeartbeat = 0;
+  if (WiFi.isConnected() && millis() - lastHeartbeat >= (unsigned long)DEVICE_HEARTBEAT_MS)
+  {
+    lastHeartbeat = millis();
+    HttpApi::postOnline();
+  }
+#endif
 
   // ===== PROCESSAMENTO DE COMANDOS SERIAL =====
   SerialCommands::processCommands();
