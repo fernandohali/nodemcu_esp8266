@@ -30,4 +30,7 @@ namespace Operation
     void handleOperationMessage(const String &message);
     void handleSessionData(const String &message);
     void handleAction(const String &action);
+
+    // Dica de latência (RTT) da última chamada de sessão para ajustar o tempo restante
+    void setLastSessionFetchRttMs(unsigned long rttMs);
 }

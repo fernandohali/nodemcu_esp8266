@@ -5,6 +5,7 @@
 
 // Estado global da operação
 OperationState g_operationState;
+static unsigned long g_lastSessionFetchRttMs = 0;
 
 namespace Operation
 {
@@ -23,6 +24,11 @@ namespace Operation
     const char *getStatusString()
     {
         return statusToString(g_operationState.status);
+    }
+
+    void setLastSessionFetchRttMs(unsigned long rttMs)
+    {
+        g_lastSessionFetchRttMs = rttMs;
     }
 
     void updateTimeCounter()
@@ -124,13 +130,14 @@ namespace Operation
 
         if (g_operationState.status == OP_STOPPED)
         {
-            Disp::showText("--:--");
+            // Limpa info e deixa relógio assumir depois
+            Disp::showTwoLines("--:--", "Parado");
             return;
         }
 
         if (g_operationState.status == OP_LIBERATED_FREE)
         {
-            Disp::showText("FREE");
+            Disp::showTwoLines("LIBERADO", "SEM TEMPO");
             return;
         }
 
@@ -160,13 +167,14 @@ namespace Operation
                     }
 
                     // Formato MM:SS para display pausado - dois primeiros dígitos são minutos, últimos são segundos
-                    char timeStr[16];
+                    char timeStr[8];
                     snprintf(timeStr, sizeof(timeStr), "%02d:%02d", displayMinutes, displaySeconds);
-                    Disp::showTime(timeStr);
+                    // Linha 1 mostra status pausado
+                    Disp::showTwoLines(timeStr, "PAUSADO");
                 }
                 else
                 {
-                    Disp::showText("    "); // Espaços em branco para piscar
+                    Disp::showTwoLines("                ", "                ");
                 }
             }
             return;
@@ -181,23 +189,50 @@ namespace Operation
             return;
         }
 
-        int displayMinutes, displaySeconds;
+        // Cálculo de restante/decorrido
+        int remMin, remSec;
+        int decMin, decSec;
+        int totalSec = g_operationState.initialSeconds > 0
+                           ? g_operationState.initialSeconds
+                           : g_operationState.initialMinutes * 60;
+        int totalMin = totalSec / 60;
+        int totalMinSec = totalSec % 60;
 
         if (g_operationState.isCountingDown)
         {
-            displayMinutes = g_operationState.remainingSeconds / 60;
-            displaySeconds = g_operationState.remainingSeconds % 60;
+            remMin = g_operationState.remainingSeconds / 60;
+            remSec = g_operationState.remainingSeconds % 60;
+            // decorrido = total - restante (não negativo)
+            int elapsed = totalSec > 0 ? max(0, totalSec - g_operationState.remainingSeconds) : 0;
+            decMin = elapsed / 60;
+            decSec = elapsed % 60;
         }
         else
         {
-            displayMinutes = g_operationState.extraSeconds / 60;
-            displaySeconds = g_operationState.extraSeconds % 60;
+            // Tempo extra:
+            remMin = 0;
+            remSec = 0;
+            decMin = totalSec / 60;
+            decSec = totalSec % 60;
         }
 
-        // Formato MM:SS para display - dois primeiros dígitos são minutos, últimos são segundos
-        char displayStr[16];
-        snprintf(displayStr, sizeof(displayStr), "%02d:%02d", displayMinutes, displaySeconds);
-        Disp::showTime(displayStr);
+        char line0[17];
+        if (g_operationState.isCountingDown)
+        {
+            snprintf(line0, sizeof(line0), "%02d:%02d", remMin, remSec); // Restante
+        }
+        else
+        {
+            // Extra
+            int extraMin = g_operationState.extraSeconds / 60;
+            int extraSec = g_operationState.extraSeconds % 60;
+            snprintf(line0, sizeof(line0), "+%02d:%02d", extraMin, extraSec);
+        }
+
+        // Linha 1: decorrido/total (E.g., 03:12/10:00)
+        char line1[17];
+        snprintf(line1, sizeof(line1), "%02d:%02d/%02d:%02d", decMin, decSec, totalMin, totalMinSec);
+        Disp::showTwoLines(line0, line1);
     }
 
     void start(int minutes)
@@ -219,6 +254,8 @@ namespace Operation
             return;
         }
 
+        // Garante status ativo quando iniciamos por sessão
+        g_operationState.status = OP_ACTIVE;
         g_operationState.initialSeconds = totalSeconds;
         g_operationState.initialMinutes = totalSeconds / 60;
         g_operationState.remainingSeconds = totalSeconds;
@@ -449,8 +486,10 @@ namespace Operation
             if (startBrace >= 0)
             {
                 String sessionDataStr = message.substring(startBrace);
-                int parsedSeconds = -1;
-                int parsedMinutes = -1;
+                int parsedSeconds = -1;        // pode ser restante ou duração, ver campos
+                int parsedMinutes = -1;        // geralmente tempo inicial em minutos
+                int remainingSeconds = -1;     // restante explícito
+                int totalDurationSeconds = -1; // total da sessão em segundos
 
                 // 1. Tenta extrair remainingTime.total_seconds
                 int remainingTimeIdx = sessionDataStr.indexOf("\"remainingTime\":");
@@ -464,25 +503,36 @@ namespace Operation
                         int seconds = readNumberAfter(remainingTimeStr, totalSecondsIdx);
                         if (seconds >= 0)
                         {
-                            parsedSeconds = seconds;
-                            parsedMinutes = seconds / 60;
+                            remainingSeconds = seconds; // este campo é claramente RESTANTE
                             Serial.printf("| ⏰ Tempo restante: %02d:%02d (%d s)    |\n",
-                                          parsedMinutes, seconds % 60, seconds);
+                                          seconds / 60, seconds % 60, seconds);
                         }
                     }
                 }
 
+                // 1b. Alternativa: remainingSeconds plano
+                if (remainingSeconds < 0)
+                {
+                    int remainingSecIdx = sessionDataStr.indexOf("\"remainingSeconds\":");
+                    int seconds = readNumberAfter(sessionDataStr, remainingSecIdx);
+                    if (seconds >= 0)
+                    {
+                        remainingSeconds = seconds;
+                        Serial.printf("| ⏰ Restante (alt): %02d:%02d (%d s)     |\n",
+                                      seconds / 60, seconds % 60, seconds);
+                    }
+                }
+
                 // 2. Se não encontrou, tenta duration
-                if (parsedSeconds < 0)
+                if (totalDurationSeconds < 0)
                 {
                     int durationIdx = sessionDataStr.indexOf("\"duration\":");
                     int seconds = readNumberAfter(sessionDataStr, durationIdx);
                     if (seconds >= 0)
                     {
-                        parsedSeconds = seconds;
-                        parsedMinutes = seconds / 60;
+                        totalDurationSeconds = seconds;
                         Serial.printf("| ⏰ Duração: %02d:%02d (%d s)           |\n",
-                                      parsedMinutes, seconds % 60, seconds);
+                                      seconds / 60, seconds % 60, seconds);
                     }
                 }
 
@@ -494,6 +544,9 @@ namespace Operation
                     if (mins >= 0)
                     {
                         Serial.printf("| 📊 Tempo inicial: %02d:00              |\n", mins);
+                        // Se não recebemos duration em segundos, define total a partir de minutos
+                        if (totalDurationSeconds < 0)
+                            totalDurationSeconds = mins * 60;
                     }
                 }
 
@@ -513,16 +566,55 @@ namespace Operation
 
                 Serial.println(F("+==========================================+\n"));
 
-                // Inicia a operação com o tempo encontrado
-                if (parsedSeconds > 0)
+                // Aplica tempos à operação priorizando (total + restante)
+                if (totalDurationSeconds > 0 && remainingSeconds >= 0)
                 {
-                    startFromSeconds(parsedSeconds);
+                    g_operationState.status = OP_ACTIVE;
+                    g_operationState.initialSeconds = totalDurationSeconds;
+                    g_operationState.initialMinutes = totalDurationSeconds / 60;
+                    // Ajuste simples de latência: se há RTT relevante, desconta ~metade do RTT (ida e volta)
+                    if (g_lastSessionFetchRttMs > 0)
+                    {
+                        int adjust = (int)(g_lastSessionFetchRttMs / 2000); // metade do RTT em segundos
+                        remainingSeconds = max(0, remainingSeconds - adjust);
+                    }
+                    g_operationState.remainingSeconds = remainingSeconds;
+                    g_operationState.extraSeconds = 0;
+                    g_operationState.isCountingDown = (remainingSeconds > 0);
+                    g_operationState.lastCountUpdate = millis();
+
+                    if (!g_operationState.relayState)
+                    {
+                        Relay::start();
+                        g_operationState.relayState = true;
+                    }
+
+                    updateDisplay();
                     return;
                 }
 
-                if (parsedMinutes > 0)
+                // Fallbacks: apenas total ou apenas restante
+                if (totalDurationSeconds > 0 && remainingSeconds < 0)
                 {
-                    start(parsedMinutes);
+                    startFromSeconds(totalDurationSeconds);
+                    return;
+                }
+                if (remainingSeconds >= 0 && totalDurationSeconds <= 0)
+                {
+                    // Não sabemos o total; começa com restante (decorrido ficará 0 até a próxima sessão)
+                    g_operationState.status = OP_ACTIVE;
+                    g_operationState.initialSeconds = remainingSeconds;
+                    g_operationState.initialMinutes = remainingSeconds / 60;
+                    g_operationState.remainingSeconds = remainingSeconds;
+                    g_operationState.extraSeconds = 0;
+                    g_operationState.isCountingDown = true;
+                    g_operationState.lastCountUpdate = millis();
+                    if (!g_operationState.relayState)
+                    {
+                        Relay::start();
+                        g_operationState.relayState = true;
+                    }
+                    updateDisplay();
                     return;
                 }
             }
