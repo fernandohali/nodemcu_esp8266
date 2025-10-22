@@ -8,6 +8,9 @@
 
 using namespace Operation;
 #include <ESP8266HTTPClient.h>
+#if USE_TLS
+#include <WiFiClientSecureBearSSL.h>
+#endif
 
 static WebSocketsClient g_webSocket;
 static unsigned long g_lastHeartbeatAt = 0;
@@ -28,7 +31,7 @@ namespace WebSocketManager
 
     void initialize()
     {
-        // Configurações já são feitas na startConnection()
+        // WS desativado
     }
 
     WebSocketsClient &getClient()
@@ -110,7 +113,6 @@ namespace WebSocketManager
         json += "\"relayOn\":";
         json += (Relay::isOn() ? "true" : "false");
         json += "}";
-
         g_webSocket.sendTXT(json);
         Operation::getState().sessionSentFrames++;
 
@@ -127,9 +129,7 @@ namespace WebSocketManager
         }
 
         if (LOG_STATUS_JSON)
-        {
             Serial.println(json);
-        }
     }
 
     void sendHeartbeat()
@@ -484,9 +484,23 @@ namespace WebSocketManager
 
         state.lastHealthcheckAt = now;
 
-        WiFiClient client;
         HTTPClient http;
-        String url = String("http://") + host + ":" + WS_PORT + "/api/ws/health";
+
+        String url =
+#if USE_TLS
+            String("https://")
+#else
+            String("http://")
+#endif
+            + host + ":" + WS_PORT + String(WS_URL_PREFIX) + "/ws/health";
+
+#if USE_TLS
+        BearSSL::WiFiClientSecure client;
+        // TODO: trocar por pinning de CA/cert ou fingerprint. Temporário:
+        client.setInsecure();
+#else
+        WiFiClient client;
+#endif
 
         if (http.begin(client, url))
         {
@@ -514,103 +528,12 @@ namespace WebSocketManager
 
     void startConnection()
     {
-        auto &state = Operation::getState();
-        unsigned long now = millis();
-
-        if (now < state.wsNextAllowedConnectAt)
-        {
-            if (LOG_VERBOSE)
-            {
-                Serial.print(F("[WS][BACKOFF] Aguardando "));
-                Serial.print(state.wsNextAllowedConnectAt - now);
-                Serial.println(F(" ms para nova tentativa"));
-            }
-            return;
-        }
-
-        // Primeira tentativa de conexão - mostrar diagnóstico
-        static bool firstAttempt = true;
-        if (firstAttempt)
-        {
-            firstAttempt = false;
-            WSUtils::printNetworkDiagnostics();
-
-            Serial.println(F("[WS] Hosts configurados:"));
-            for (size_t i = 0; i < ALT_WS_HOSTS_COUNT; i++)
-            {
-                Serial.print(F("  ["));
-                Serial.print(i);
-                Serial.print(F("] "));
-                Serial.println(ALT_WS_HOSTS[i] ? ALT_WS_HOSTS[i] : "(null)");
-            }
-            Serial.println();
-        }
-
-        const char *host = ALT_WS_HOSTS[g_currentHostIndex];
-        if (!host || strlen(host) == 0)
-        {
-            Serial.println(F("[WS][ERRO] Host vazio ao iniciar."));
-            return;
-        }
-
-        if (WSUtils::isSelfHost(host))
-        {
-            Serial.print(F("[WS][SKIP] Host é o IP da própria placa ("));
-            Serial.print(host);
-            Serial.println(F(") — rotacionando"));
-
-            WSUtils::rotateHost(ALT_WS_HOSTS, ALT_WS_HOSTS_COUNT, g_currentHostIndex, true);
-            host = ALT_WS_HOSTS[g_currentHostIndex];
-
-            if (!host || !*host || WSUtils::isSelfHost(host))
-            {
-                Serial.println(F("[WS][ERRO] Sem host válido diferente do IP da placa."));
-                if (WS_CONNECT_ONCE)
-                {
-                    state.wsConnectGaveUp = true;
-                    Serial.println(F("[WS][CONNECT_ONCE] Parando tentativas - configure WS_HOST_STR."));
-                }
-                return;
-            }
-        }
-
-        // Teste rápido de conectividade antes de tentar WebSocket
-        Serial.print(F("[WS] Tentativa de conexão com: "));
-        Serial.println(host);
-
-        if (!WSUtils::isHostReachable(host, WS_PORT, 2000))
-        {
-            Serial.println(F("[WS] Host não alcançável, rotacionando para próximo..."));
-            WSUtils::rotateHost(ALT_WS_HOSTS, ALT_WS_HOSTS_COUNT, g_currentHostIndex, true);
-
-            // Agendar próxima tentativa mais cedo para testar o próximo host
-            state.wsNextAllowedConnectAt = now + 1000; // 1 segundo apenas
-            return;
-        }
-
-        Serial.print(F("[WS] ✓ Conectando WebSocket a ws://"));
-        Serial.print(host);
-        Serial.print(":");
-        Serial.print(WS_PORT);
-        Serial.print(F("/ws?carId="));
-        Serial.println(CAR_ID_STR);
-
-        String path = String("/ws?carId=") + CAR_ID_STR;
-        g_webSocket.begin(host, WS_PORT, path.c_str());
-        g_webSocket.onEvent(onEvent);
-        g_webSocket.setReconnectInterval(5000);
-        g_webSocket.enableHeartbeat(30000, 10000, 2);
-
-        state.lastWsConnectAttemptAt = millis();
-        state.wsConnectAttempts = 1;
-        state.wsInHandshake = true;
-        state.wsHandshakeStartedAt = state.lastWsConnectAttemptAt;
+        Serial.println(F("[WS] Desativado"));
     }
 
     void update()
     {
-        g_webSocket.loop();
-
+        // WS desativado
         auto &state = Operation::getState();
 
         // Envio atrasado do HELLO/STATUS se configurado
@@ -684,7 +607,7 @@ namespace WebSocketManager
                 startConnection();
             }
 
-            tryHttpHealthcheck();
+            // WS desativado
         }
     }
 
