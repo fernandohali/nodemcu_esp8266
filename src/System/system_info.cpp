@@ -2,7 +2,7 @@
 #include "../Wifi/wifi.h"
 #include "../Config/config.h"
 #include "../pins.h"
-#include <ESP8266WiFi.h>
+#include <WiFi.h>
 
 namespace SystemInfo
 {
@@ -40,7 +40,16 @@ namespace SystemInfo
     {
         Serial.println(F("--- HARDWARE ---"));
         Serial.print(F("Chip ID: "));
+#if defined(ESP8266)
         Serial.println(ESP.getChipId(), HEX);
+#elif defined(ESP32)
+        // No ESP32, usamos o MAC EFUSE como identificador único
+        uint64_t mac = ESP.getEfuseMac();
+        uint32_t chipId = (uint32_t)(mac & 0xFFFFFFFF);
+        Serial.printf("%08X\n", chipId);
+#else
+        Serial.println(F("N/A"));
+#endif
         Serial.print(F("Free Heap: "));
         Serial.print(getFreeHeap());
         Serial.println(F(" bytes"));
