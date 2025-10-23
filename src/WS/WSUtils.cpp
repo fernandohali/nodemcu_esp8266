@@ -1,11 +1,14 @@
 #include "WSUtils.h"
 #include "../Wifi/wifi.h"     // para Net::ip()
 #include "../Config/config.h" // para USE_TLS, WS_PORT
-#include <ESP8266HTTPClient.h>
-#include <WiFiClient.h>
-#include <ESP8266WiFi.h>
+#include <HTTPClient.h>
+#include <WiFi.h>
 #if USE_TLS
-#include <WiFiClientSecureBearSSL.h>
+#include <WiFiClientSecure.h>
+using SecureClient = WiFiClientSecure;
+#else
+#include <WiFiClient.h>
+using SecureClient = WiFiClient;
 #endif
 
 namespace WSUtils
@@ -69,11 +72,9 @@ namespace WSUtils
         String url = String("http://") + host + ":" + port + String(WS_URL_PREFIX) + "/ws/health";
 #endif
 
+        SecureClient client;
 #if USE_TLS
-        BearSSL::WiFiClientSecure client;
         client.setInsecure();
-#else
-        WiFiClient client;
 #endif
 
         Serial.print(F("[WSUtils] Testando health endpoint: "));
