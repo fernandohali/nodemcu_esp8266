@@ -5,7 +5,7 @@
 /**
  * Módulo para controle do 74HC595 (Shift Register)
  *
- * O 74HC595 permite expandir as saídas digitais do ESP8266.
+ * O 74HC595 permite expandir as saídas digitais do ESP32/ESP8266.
  * Com um chip você obtém 8 saídas digitais usando apenas 3 pinos do ESP.
  *
  * Conexões:
