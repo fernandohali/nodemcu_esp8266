@@ -1,6 +1,6 @@
 /**
  * @file main.cpp
- * @brief Sistema de controle para ESP8266 NodeMCU
+ * @brief Sistema de controle para ESP32 (WROOM)
  * @author Fernando Hali
  * @version 2.0
  *
@@ -71,11 +71,7 @@ void setup()
 {
   Serial.begin(115200);
 
-#ifdef ESP8266
-  Serial.setDebugOutput(false); // Evita logs extras do WiFi/SDK
-#endif
-
-  Serial.println(F("\n===== INICIANDO SISTEMA ESP8266 ====="));
+  Serial.println(F("\n===== INICIANDO SISTEMA ESP32 ====="));
 
   // ===== INICIALIZAÇÃO DOS MÓDULOS =====
   StatusLED::begin();
