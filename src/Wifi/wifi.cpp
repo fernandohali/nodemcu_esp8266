@@ -1,10 +1,6 @@
 #include "wifi.h"
 
-#if defined(ESP8266)
-#include <ESP8266WiFi.h>
-#elif defined(ESP32)
 #include <WiFi.h>
-#endif
 
 namespace Net
 {
@@ -34,22 +30,12 @@ namespace Net
 
     void printStatus()
     {
-#if defined(ESP8266)
-        wl_status_t st = WiFi.status();
-        Serial.print(F("WiFi status: "));
-        Serial.print(st);
-        Serial.print(F(" RSSI:"));
-        Serial.print(WiFi.RSSI());
-        Serial.print(F(" IP:"));
-        Serial.println(WiFi.localIP());
-#else
         Serial.print(F("WiFi status: "));
         Serial.print((int)WiFi.status());
         Serial.print(F(" RSSI:"));
         Serial.print(WiFi.RSSI());
         Serial.print(F(" IP:"));
         Serial.println(WiFi.localIP());
-#endif
     }
 
     void begin(const char *ssid, const char *pass)
@@ -57,9 +43,6 @@ namespace Net
         g_ssid = ssid;
         g_pass = pass;
         WiFi.mode(WIFI_STA);
-#if defined(ESP8266)
-        WiFi.setSleepMode(WIFI_NONE_SLEEP); // desabilita power-save que pode causar latência e quedas
-#endif
         WiFi.setAutoConnect(true);
         WiFi.setAutoReconnect(true);
         if (staticConfigured)
@@ -82,16 +65,8 @@ namespace Net
         g_ssid = ssid;
         g_pass = pass;
         WiFi.mode(WIFI_STA);
-#if defined(ESP8266)
-        WiFi.setSleepMode(WIFI_NONE_SLEEP);
-#endif
-#if defined(ESP8266)
-        if (g_hostname && *g_hostname)
-            WiFi.hostname(g_hostname);
-#elif defined(ESP32)
         if (g_hostname && *g_hostname)
             WiFi.setHostname(g_hostname);
-#endif
         WiFi.setAutoConnect(true);
         WiFi.setAutoReconnect(true);
         if (staticConfigured)
@@ -122,10 +97,9 @@ namespace Net
             return; // evita spam
         lastCheck = now;
         Serial.println(F("WiFi not connected, attempting reconnect..."));
-#if defined(ESP8266)
-        // Mostrar diagnóstico da pilha WiFi
-        WiFi.printDiag(Serial);
-#endif
+        // Mostrar diagnóstico da pilha WiFi (disponível em ESP32 também)
+        // Note: WiFi.printDiag pode não estar presente em todas as cores
+        // portanto deixe como comentário ou use condicional caso necessário.
         if (autoReconnect)
         {
             WiFi.disconnect();
