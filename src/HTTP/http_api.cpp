@@ -2,11 +2,13 @@
 #include "../Config/config.h"
 #include "../Operation/operation_manager.h"
 #include "../Display/Display.h"
-#include <ESP8266HTTPClient.h>
+#include <HTTPClient.h>
 #if USE_TLS
-#include <WiFiClientSecureBearSSL.h>
+#include <WiFiClientSecure.h>
+using SecureClient = WiFiClientSecure;
 #else
 #include <WiFiClient.h>
+using SecureClient = WiFiClient;
 #endif
 
 namespace HttpApi
@@ -58,11 +60,9 @@ namespace HttpApi
     {
         HTTPClient http;
         String url = makeBaseUrl() + "/ws/health";
+        SecureClient client;
 #if USE_TLS
-        BearSSL::WiFiClientSecure client;
         client.setInsecure();
-#else
-        WiFiClient client;
 #endif
         if (!http.begin(client, url))
             return false;
@@ -77,11 +77,9 @@ namespace HttpApi
         {
             // Tenta fallback sem prefixo /api
             HTTPClient http2;
+            SecureClient client2;
 #if USE_TLS
-            BearSSL::WiFiClientSecure client2;
             client2.setInsecure();
-#else
-            WiFiClient client2;
 #endif
             String url2 = makeBaseUrlNoPrefix() + "/ws/health";
             if (http2.begin(client2, url2))
@@ -105,11 +103,9 @@ namespace HttpApi
     {
         HTTPClient http;
         String url = makeBaseUrl() + "/device/online";
+        SecureClient client;
 #if USE_TLS
-        BearSSL::WiFiClientSecure client;
         client.setInsecure();
-#else
-        WiFiClient client;
 #endif
         if (!http.begin(client, url))
         {
@@ -126,15 +122,7 @@ namespace HttpApi
         Serial.printf("[HTTP][POST] %s -> code=%d body=%s\n", url.c_str(), code, resp.c_str());
     }
 
-    static bool beginHttp(HTTPClient &http, const String &url
-#if USE_TLS
-                          ,
-                          BearSSL::WiFiClientSecure &client
-#else
-                          ,
-                          WiFiClient &client
-#endif
-    )
+    static bool beginHttp(HTTPClient &http, const String &url, SecureClient &client)
     {
         if (!http.begin(client, url))
         {
@@ -162,11 +150,9 @@ namespace HttpApi
     {
         HTTPClient http;
         String url = makeBaseUrl() + "/ws/cars/" + CAR_ID_STR + "/commands/pending?consume=" + (consume ? "1" : "0");
+        SecureClient client;
 #if USE_TLS
-        BearSSL::WiFiClientSecure client;
         client.setInsecure();
-#else
-        WiFiClient client;
 #endif
         if (!beginHttp(http, url, client))
             return false;
@@ -181,11 +167,9 @@ namespace HttpApi
         {
             // Fallback sem prefixo /api
             HTTPClient http2;
+            SecureClient client2;
 #if USE_TLS
-            BearSSL::WiFiClientSecure client2;
             client2.setInsecure();
-#else
-            WiFiClient client2;
 #endif
             String url2 = makeBaseUrlNoPrefix() + "/ws/cars/" + CAR_ID_STR + "/commands/pending?consume=" + (consume ? "1" : "0");
             if (beginHttp(http2, url2, client2))
@@ -240,11 +224,9 @@ namespace HttpApi
         HTTPClient http;
         unsigned long t0 = millis();
         String url = makeBaseUrl() + "/ws/cars/" + CAR_ID_STR + "/session";
+        SecureClient client;
 #if USE_TLS
-        BearSSL::WiFiClientSecure client;
         client.setInsecure();
-#else
-        WiFiClient client;
 #endif
         if (!beginHttp(http, url, client))
             return false;
@@ -259,11 +241,9 @@ namespace HttpApi
         {
             // Fallback sem prefixo /api
             HTTPClient http2;
+            SecureClient client2;
 #if USE_TLS
-            BearSSL::WiFiClientSecure client2;
             client2.setInsecure();
-#else
-            WiFiClient client2;
 #endif
             String url2 = makeBaseUrlNoPrefix() + "/ws/cars/" + CAR_ID_STR + "/session";
             if (beginHttp(http2, url2, client2))
