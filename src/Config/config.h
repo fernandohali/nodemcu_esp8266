@@ -9,7 +9,7 @@
 #endif
 
 #ifndef CAR_ID_STR
-#define CAR_ID_STR "CAR-UNDEFINED"
+#define CAR_ID_STR "CAR-1761152856238-v74y156zd"
 #endif
 
 // Credenciais WiFi - use as suas próprias credenciais
