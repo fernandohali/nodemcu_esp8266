@@ -1,6 +1,6 @@
-# nodemcu_esp8266
+# nodemcu_esp32
 
-Firmware ESP8266 (NodeMCU) para cliente WebSocket de telemetria e controle de relé, com modos de diagnóstico extensivos.
+Firmware ESP32 (WROOM-32U / Dev) para cliente WebSocket de telemetria e controle de relé, com modos de diagnóstico extensivos.
 
 ## Build / PlatformIO
 

@@ -1,4 +1,4 @@
-# Configuração de Múltiplas Placas ESP8266
+# Configuração de Múltiplas Placas ESP32/ESP8266
 
 ## Como configurar cada placa com ID único
 

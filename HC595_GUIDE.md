@@ -2,7 +2,7 @@
 
 ## 📋 Visão Geral
 
-O módulo 74HC595 permite expandir as saídas digitais do ESP8266 de 3 pinos para 8 saídas controláveis, usando apenas 3 pinos de controle. Ideal para controlar LEDs, relays, motores, ou qualquer dispositivo que precise de sinal digital.
+O módulo 74HC595 permite expandir as saídas digitais do ESP32/ESP8266 de 3 pinos para 8 saídas controláveis, usando apenas 3 pinos de controle. Ideal para controlar LEDs, relays, motores, ou qualquer dispositivo que precise de sinal digital.
 
 ## 🔌 Conexões
 
