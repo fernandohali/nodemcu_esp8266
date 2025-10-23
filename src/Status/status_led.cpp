@@ -1,6 +1,6 @@
 #include "status_led.h"
 #include "../pins.h"
-#include <ESP8266WiFi.h>
+#include <WiFi.h>
 
 namespace StatusLED
 {
