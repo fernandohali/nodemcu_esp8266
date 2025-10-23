@@ -7,9 +7,23 @@
 #include "../WS/WSUtils.h"
 
 using namespace Operation;
+#if defined(ESP8266)
 #include <ESP8266HTTPClient.h>
+#else
+#include <HTTPClient.h>
+#endif
+
 #if USE_TLS
+#if defined(ESP8266)
 #include <WiFiClientSecureBearSSL.h>
+using SecureClient = BearSSL::WiFiClientSecure;
+#else
+#include <WiFiClientSecure.h>
+using SecureClient = WiFiClientSecure;
+#endif
+#else
+#include <WiFiClient.h>
+using SecureClient = WiFiClient;
 #endif
 
 static WebSocketsClient g_webSocket;
@@ -80,7 +94,7 @@ namespace WebSocketManager
         json += "\"hostname\":\"";
         json += (Net::hostname() ? Net::hostname() : "");
         json += "\",";
-        json += "\"board\":\"ESP8266\"";
+        json += "\"board\":\"ESP32\"";
         json += "}";
 
         g_webSocket.sendTXT(json);
@@ -494,12 +508,10 @@ namespace WebSocketManager
 #endif
             + host + ":" + WS_PORT + String(WS_URL_PREFIX) + "/ws/health";
 
+        SecureClient client;
 #if USE_TLS
-        BearSSL::WiFiClientSecure client;
         // TODO: trocar por pinning de CA/cert ou fingerprint. Temporário:
         client.setInsecure();
-#else
-        WiFiClient client;
 #endif
 
         if (http.begin(client, url))
